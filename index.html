@@ -1,0 +1,841 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tu Idioma Moldea Tu Realidad — Quiz Interactivo</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3e;
+    --accent: #7c6af7;
+    --accent2: #f7c26a;
+    --accent3: #6af7c2;
+    --text: #e8e8f0;
+    --text2: #9090b0;
+    --text3: #5a5a7a;
+    --correct: #3ddc84;
+    --wrong: #ff5c5c;
+    --font-head: 'Syne', sans-serif;
+    --font-body: 'Lora', serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --radius: 12px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+    opacity: 0.6;
+  }
+
+  .app { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  /* Header */
+  .header { text-align: center; margin-bottom: 2.5rem; }
+  .header-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px; letter-spacing: 0.2em;
+    color: var(--accent); text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+  .header h1 {
+    font-family: var(--font-head);
+    font-size: clamp(1.8rem, 5vw, 3rem);
+    font-weight: 800; line-height: 1.1;
+    background: linear-gradient(135deg, var(--text) 0%, var(--accent) 60%, var(--accent2) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header-sub {
+    font-family: var(--font-body);
+    font-style: italic;
+    color: var(--text2);
+    font-size: 0.95rem;
+    margin-top: 0.5rem;
+  }
+
+  /* Upload zone */
+  #upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 3rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+  }
+  #upload-zone::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(124,106,247,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  #upload-zone:hover { border-color: var(--accent); background: var(--surface2); }
+  #upload-zone.drag-over { border-color: var(--accent2); background: rgba(247,194,106,0.05); }
+  .upload-icon { font-size: 3rem; margin-bottom: 1rem; opacity: 0.7; }
+  .upload-text { font-family: var(--font-head); font-size: 1.1rem; font-weight: 600; color: var(--text); }
+  .upload-hint { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text3); margin-top: 0.5rem; }
+  #file-input { display: none; }
+  .upload-btn {
+    margin-top: 1.25rem;
+    display: inline-block;
+    padding: 0.6rem 1.5rem;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 99px;
+    font-family: var(--font-head);
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .upload-btn:hover { opacity: 0.85; }
+
+  /* Video player section */
+  #player-section { display: none; }
+
+  .video-wrap {
+    position: relative;
+    background: #000;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  #video-el { width: 100%; display: block; max-height: 480px; object-fit: contain; background: #000; }
+
+  /* Custom controls */
+  .controls {
+    background: var(--surface);
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+  .ctrl-btn {
+    background: none; border: none; color: var(--text2);
+    cursor: pointer; font-size: 1.1rem; padding: 4px 8px;
+    border-radius: 6px; transition: color 0.15s, background 0.15s;
+    font-family: var(--font-mono);
+  }
+  .ctrl-btn:hover { color: var(--text); background: var(--surface2); }
+  .time-display {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text2);
+    min-width: 100px;
+  }
+  .progress-wrap { flex: 1; height: 4px; background: var(--border); border-radius: 99px; cursor: pointer; position: relative; }
+  .progress-bar { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.1s linear; pointer-events: none; }
+  .checkpoint-markers { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+  .cp-mark {
+    position: absolute; top: -4px;
+    width: 3px; height: 12px;
+    background: var(--accent2);
+    border-radius: 99px;
+    transform: translateX(-50%);
+  }
+
+  /* Status bar */
+  .status-bar {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 0.6rem 1rem;
+    background: var(--surface2);
+    border-radius: 0 0 var(--radius) var(--radius);
+    border: 1px solid var(--border); border-top: none;
+    font-family: var(--font-mono); font-size: 0.75rem; color: var(--text3);
+  }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+  .status-dot.paused { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+  .status-dot.quiz { background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* Quiz overlay */
+  #quiz-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(10,10,15,0.92);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+  }
+  #quiz-overlay.active { display: flex; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:scale(0.97)} to{opacity:1;transform:scale(1)} }
+
+  .quiz-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    max-width: 640px; width: 100%;
+    padding: 2rem;
+    position: relative;
+    box-shadow: 0 0 80px rgba(124,106,247,0.15), 0 24px 60px rgba(0,0,0,0.5);
+  }
+  .quiz-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+    border-radius: 18px 18px 0 0;
+  }
+
+  .quiz-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 1.5rem; gap: 1rem;
+  }
+  .quiz-meta { flex: 1; }
+  .quiz-timestamp {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.15em;
+    color: var(--accent2); text-transform: uppercase; margin-bottom: 0.4rem;
+  }
+  .quiz-topic {
+    font-family: var(--font-mono); font-size: 10px;
+    color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em;
+  }
+  .quiz-badge {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 99px; padding: 4px 12px;
+    font-family: var(--font-mono); font-size: 10px; color: var(--text2);
+    white-space: nowrap;
+  }
+
+  .quiz-question {
+    font-family: var(--font-head);
+    font-size: 1.1rem; font-weight: 600;
+    line-height: 1.45;
+    color: var(--text);
+    margin-bottom: 1.5rem;
+  }
+
+  .options-list { display: flex; flex-direction: column; gap: 0.6rem; }
+
+  .option-btn {
+    display: flex; align-items: flex-start; gap: 0.75rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+  .option-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: rgba(124,106,247,0.08);
+    transform: translateX(3px);
+  }
+  .option-letter {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+    color: var(--text3);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 7px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .option-btn.correct { background: rgba(61,220,132,0.12); border-color: var(--correct); }
+  .option-btn.correct .option-letter { background: var(--correct); color: #000; border-color: var(--correct); }
+  .option-btn.wrong { background: rgba(255,92,92,0.1); border-color: var(--wrong); }
+  .option-btn.wrong .option-letter { background: var(--wrong); color: #fff; border-color: var(--wrong); }
+  .option-btn.reveal { opacity: 0.45; }
+  .option-btn:disabled { cursor: default; }
+
+  /* Feedback */
+  #feedback-box {
+    margin-top: 1.25rem;
+    padding: 1rem 1.1rem;
+    border-radius: 10px;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    display: none;
+  }
+  #feedback-box.correct { background: rgba(61,220,132,0.1); border: 1px solid rgba(61,220,132,0.3); color: #a8f0cd; }
+  #feedback-box.wrong { background: rgba(255,92,92,0.1); border: 1px solid rgba(255,92,92,0.3); color: #ffa8a8; }
+  .feedback-title { font-family: var(--font-head); font-weight: 700; font-size: 0.95rem; margin-bottom: 0.4rem; }
+
+  .rewind-notice {
+    margin-top: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--accent2);
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+
+  .continue-btn {
+    margin-top: 1.25rem; width: 100%;
+    padding: 0.8rem;
+    background: var(--accent);
+    color: #fff;
+    border: none; border-radius: 10px;
+    font-family: var(--font-head); font-weight: 700; font-size: 0.95rem;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    display: none;
+  }
+  .continue-btn:hover { opacity: 0.85; transform: translateY(-1px); }
+  .continue-btn.rewind { background: linear-gradient(135deg, #f7724a, #f7c26a); }
+
+  /* Progress dots */
+  .progress-dots {
+    display: flex; gap: 6px; flex-wrap: wrap;
+    margin-top: 1.5rem; padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+  }
+  .p-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--border); transition: background 0.2s;
+  }
+  .p-dot.done { background: var(--accent); }
+  .p-dot.current { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+  .p-dot.correct-dot { background: var(--correct); }
+  .p-dot.wrong-dot { background: var(--wrong); }
+
+  /* Score final */
+  #final-score {
+    display: none;
+    text-align: center;
+    padding: 2.5rem 2rem;
+  }
+  .score-big {
+    font-family: var(--font-head);
+    font-size: 5rem; font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+  }
+  .score-label { font-family: var(--font-mono); font-size: 0.8rem; color: var(--text2); margin-top: 0.5rem; }
+  .score-msg { font-size: 0.95rem; color: var(--text2); margin-top: 1rem; max-width: 400px; margin-inline: auto; line-height: 1.6; }
+  .restart-btn {
+    margin-top: 1.5rem;
+    padding: 0.7rem 2rem;
+    background: var(--accent);
+    color: #fff; border: none; border-radius: 99px;
+    font-family: var(--font-head); font-weight: 700; font-size: 0.9rem;
+    cursor: pointer; transition: opacity 0.2s;
+  }
+  .restart-btn:hover { opacity: 0.8; }
+
+  /* Toasts */
+  #toast {
+    position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+    background: var(--surface2); border: 1px solid var(--accent2);
+    color: var(--accent2); padding: 0.6rem 1.25rem;
+    border-radius: 99px; font-family: var(--font-mono); font-size: 0.78rem;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 200;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+
+  /* Responsive */
+  @media(max-width: 600px) {
+    .quiz-card { padding: 1.5rem 1.2rem; }
+    .quiz-question { font-size: 1rem; }
+    .option-btn { font-size: 0.85rem; padding: 0.75rem 0.85rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <div class="header-eyebrow">▶ quiz interactivo de video</div>
+    <h1>Tu Idioma Moldea<br>Tu Realidad</h1>
+    <p class="header-sub">Pausa automática cada 50 s · Preguntas sobre Sapir-Whorf y cosmovisión</p>
+  </div>
+
+  <!-- Upload zone -->
+  <div id="upload-zone" onclick="document.getElementById('file-input').click()">
+    <input type="file" id="file-input" accept="video/*">
+    <div class="upload-icon">🎬</div>
+    <div class="upload-text">Sube el video del curso</div>
+    <div class="upload-hint">Arrastra el archivo aquí o haz clic para seleccionarlo</div>
+    <div class="upload-btn">Seleccionar video</div>
+  </div>
+
+  <!-- Player section -->
+  <div id="player-section">
+    <div class="video-wrap">
+      <video id="video-el" controls></video>
+      <div class="controls">
+        <button class="ctrl-btn" id="play-btn" title="Play/Pause">▶</button>
+        <span class="time-display" id="time-display">0:00 / 0:00</span>
+        <div class="progress-wrap" id="progress-wrap">
+          <div class="progress-bar" id="progress-bar"></div>
+          <div class="checkpoint-markers" id="cp-markers"></div>
+        </div>
+      </div>
+      <div class="status-bar">
+        <div class="status-dot" id="status-dot"></div>
+        <span id="status-text">Listo para reproducir</span>
+      </div>
+    </div>
+    <div id="final-score">
+      <div class="score-big" id="score-big">0/0</div>
+      <div class="score-label">respuestas correctas</div>
+      <div class="score-msg" id="score-msg"></div>
+      <button class="restart-btn" onclick="restartQuiz()">↺ Reiniciar examen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Quiz overlay -->
+<div id="quiz-overlay">
+  <div class="quiz-card">
+    <div class="quiz-header">
+      <div class="quiz-meta">
+        <div class="quiz-timestamp" id="q-timestamp"></div>
+        <div class="quiz-topic" id="q-topic"></div>
+      </div>
+      <div class="quiz-badge" id="q-badge">P 1 / 10</div>
+    </div>
+    <div class="quiz-question" id="q-text"></div>
+    <div class="options-list" id="options-list"></div>
+    <div id="feedback-box"></div>
+    <div id="rewind-notice" class="rewind-notice" style="display:none">
+      ⏪ El video regresará a <span id="rewind-to"></span> para que repases el contenido.
+    </div>
+    <button class="continue-btn" id="continue-btn" onclick="onContinue()"></button>
+    <div class="progress-dots" id="progress-dots"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── QUESTIONS ───────────────────────────────────────────────────────────────
+const QUESTIONS = [
+  {
+    pauseAt: 50,
+    topic: "Hipótesis Sapir-Whorf · Introducción",
+    q: "¿Cuál es la idea central de la hipótesis de Sapir-Whorf (relatividad lingüística)?",
+    opts: [
+      "Todas las lenguas comparten exactamente la misma gramática profunda universal.",
+      "El lenguaje que hablamos moldea e influye en la manera en que percibimos y pensamos la realidad.",
+      "El pensamiento humano es completamente independiente del lenguaje que se habla.",
+      "Solo las lenguas con escritura tienen la capacidad de influir en el pensamiento."
+    ],
+    correct: 1,
+    exp: "Sapir y Whorf propusieron que la lengua materna no es solo un medio de comunicación: moldea activamente cómo sus hablantes perciben, categorizan y piensan el mundo."
+  },
+  {
+    pauseAt: 100,
+    topic: "Versiones fuerte y débil · Sapir-Whorf",
+    q: "¿Cuál es la diferencia entre el determinismo lingüístico (versión fuerte) y la relatividad lingüística (versión débil) de la hipótesis de Sapir-Whorf?",
+    opts: [
+      "La versión fuerte afirma que el lenguaje determina completamente el pensamiento; la débil dice que solo lo influye.",
+      "La versión fuerte fue propuesta por Sapir; la versión débil, exclusivamente por Whorf.",
+      "La versión fuerte aplica a lenguas indígenas; la débil, a lenguas europeas.",
+      "Ambas versiones son idénticas; la diferencia es solo terminológica."
+    ],
+    correct: 0,
+    exp: "El determinismo lingüístico sostiene que sin una palabra para un concepto no podemos pensarlo. La relatividad lingüística (versión débil) afirma que la lengua influye en el pensamiento pero no lo determina absolutamente. La versión débil tiene mucho mayor respaldo empírico."
+  },
+  {
+    pauseAt: 150,
+    topic: "Críticas a Sapir-Whorf",
+    q: "Una crítica central a la hipótesis señala que personas de distintos idiomas pueden entender conceptos sin tener una palabra para ellos. ¿Qué implica esto para la teoría?",
+    opts: [
+      "Que el lenguaje es completamente irrelevante para el pensamiento humano.",
+      "Debilita la versión fuerte, ya que el pensamiento puede existir sin una palabra específica para el concepto.",
+      "Que todas las culturas tienen exactamente el mismo vocabulario emocional.",
+      "Que Sapir y Whorf estaban completamente equivocados en todas sus observaciones."
+    ],
+    correct: 1,
+    exp: "El hecho de aprender y entender conceptos sin tener una palabra nativa para ellos muestra que el lenguaje no determina el pensamiento de forma absoluta. Sin embargo, sí hace ciertos conceptos más salientes y fáciles de procesar, lo que soporta la versión débil."
+  },
+  {
+    pauseAt: 200,
+    topic: "Diferencias culturas asiáticas vs. occidentales",
+    q: "Investigaciones como las de Richard Nisbett sobre percepción visual muestran diferencias entre culturas del este asiático y culturas occidentales. ¿Cuál describe mejor esa diferencia?",
+    opts: [
+      "Las personas occidentales tienden al pensamiento holístico; las asiáticas, al analítico.",
+      "Las personas de culturas del este asiático prestan más atención al contexto y relaciones; las occidentales, a objetos individuales.",
+      "No existen diferencias cognitivas entre culturas; cualquier variación se debe a la inteligencia individual.",
+      "Las culturas asiáticas carecen de lenguaje para el fondo de una imagen, por eso no lo perciben."
+    ],
+    correct: 1,
+    exp: "Nisbett documentó que personas de culturas del este asiático tienden al pensamiento holístico (contexto, relaciones, fondo), mientras que personas de culturas occidentales tienden al analítico (objetos individuales en primer plano). La lengua y la cultura se refuerzan mutuamente."
+  },
+  {
+    pauseAt: 250,
+    topic: "El color y el lenguaje",
+    q: "¿Qué evidencia sobre la percepción del color respalda la relatividad lingüística (versión débil)?",
+    opts: [
+      "Hablantes con más términos de color tienen mayor agudeza visual física.",
+      "Hablantes de una lengua discriminan más rápido colores que su lengua distingue con palabras distintas.",
+      "Todas las lenguas del mundo tienen exactamente los mismos 11 términos básicos de color.",
+      "El color se percibe de manera idéntica en todas las culturas sin excepción."
+    ],
+    correct: 1,
+    exp: "Estudios con el pueblo Himba (Namibia) mostraron que los hablantes reaccionan más rápido al distinguir colores que su lengua categoriza con palabras distintas. La lengua no crea la percepción del color, pero sí afecta qué tan fácilmente se procesa esa distinción."
+  },
+  {
+    pauseAt: 300,
+    topic: "Lenguas indígenas · cosmovisión hopi",
+    q: "Whorf analizó la lengua hopi (Arizona) y argumentó que no tiene la misma concepción lineal del tiempo que las lenguas europeas. ¿Qué nos enseña esto sobre la relación lengua-cosmovisión?",
+    opts: [
+      "Que los hopi son incapaces de comprender el pasado, el presente y el futuro.",
+      "Que diferentes lenguas pueden estructurar conceptos fundamentales como el tiempo de formas radicalmente distintas, reflejando cosmovisiones únicas.",
+      "Que el idioma hopi es inferior porque no expresa el tiempo correctamente.",
+      "Que solo las lenguas con gramática temporal compleja permiten planificar el futuro."
+    ],
+    correct: 1,
+    exp: "El caso hopi ilustra que categorías aparentemente 'universales' como el tiempo pueden organizarse lingüísticamente de maneras muy distintas. No hay superioridad ni inferioridad: cada sistema refleja una cosmovisión particular y es completamente funcional."
+  },
+  {
+    pauseAt: 350,
+    topic: "Lenguas indígenas · vocabulario ecológico",
+    q: "Muchas lenguas amazónicas tienen decenas de palabras para distintos estados del agua o tipos de lluvia, mientras el español usa muy pocas. ¿Qué implica esto?",
+    opts: [
+      "Que los hablantes de esas lenguas tienen mejor memoria a largo plazo.",
+      "Que esas lenguas son científicamente superiores al español.",
+      "Que los hablantes perciben y codifican con mayor detalle aspectos del ambiente centrales en su vida cotidiana.",
+      "Que el español no puede describir la lluvia o el agua con ninguna precisión."
+    ],
+    correct: 2,
+    exp: "Las lenguas desarrollan vocabulario rico en las áreas relevantes para cada comunidad. Sus hablantes no tienen mejor vista ni más inteligencia, sino que su lengua les permite categorizar y comunicar distinciones importantes en su entorno. Lengua, cultura y entorno se co-construyen."
+  },
+  {
+    pauseAt: 400,
+    topic: "Pérdida de lenguas indígenas",
+    q: "Cuando una lengua indígena se extingue, ¿qué se pierde además del sistema de comunicación?",
+    opts: [
+      "Solo se pierde vocabulario, que puede recuperarse con diccionarios bilingües.",
+      "Se pierde una cosmovisión única, conocimiento ecológico, formas de categorizar la realidad e identidad cultural irreemplazables.",
+      "No se pierde nada significativo si sus hablantes aprenden otra lengua.",
+      "Solo se pierde la escritura; el conocimiento oral siempre se preserva."
+    ],
+    correct: 1,
+    exp: "Cada lengua encapsula siglos de conocimiento: clasificaciones de flora y fauna, conceptos filosóficos únicos, formas de entender las relaciones sociales y de interpretar el entorno. La extinción lingüística es también pérdida de diversidad cognitiva y cultural irreversible."
+  },
+  {
+    pauseAt: 450,
+    topic: "Pensamiento no etnocéntrico · lingüística",
+    q: "¿Por qué es importante adoptar una perspectiva no etnocéntrica al estudiar distintas lenguas y cosmovisiones?",
+    opts: [
+      "Para determinar cuál lengua es la más lógica y promover su adopción global.",
+      "Para evitar juzgar otras formas de ver el mundo como 'inferiores', reconociendo que cada lengua es un sistema completo y válido.",
+      "Porque el etnocentrismo es solo un problema en países con bajo desarrollo.",
+      "Porque todas las lenguas son idénticas en estructura y vocabulario."
+    ],
+    correct: 1,
+    exp: "El etnocentrismo lingüístico —asumir que nuestra lengua y cosmovisión son la norma— limita nuestra comprensión del mundo y puede perpetuar discriminación. Una perspectiva abierta permite reconocer la riqueza cognitiva y cultural de cada lengua y facilita la empatía intercultural."
+  },
+  {
+    pauseAt: 500,
+    topic: "Aplicación práctica · pensamiento crítico",
+    q: "¿Cuál es el principal beneficio práctico de entender la relación entre lenguaje, cultura y cosmovisión?",
+    opts: [
+      "Aprender todos los idiomas del mundo para aumentar la inteligencia general.",
+      "Confirmar que nuestra lengua materna describe la realidad mejor que cualquier otra.",
+      "Reconocer que nuestras categorías mentales son culturalmente construidas, lo que nos vuelve más empáticos y creativos en contextos interculturales.",
+      "Evitar aprender otras lenguas porque podrían alterar nuestra identidad cultural."
+    ],
+    correct: 2,
+    exp: "Comprender que el lenguaje moldea (sin determinar) nuestra visión del mundo invita a la humildad epistémica: reconocemos múltiples formas válidas de interpretar la realidad. Esto es fundamental para la empatía intercultural, la resolución de conflictos y la innovación creativa."
+  }
+];
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let video, currentQ = -1, answered = false, score = 0;
+let qResults = []; // 'correct' | 'wrong' | 'pending'
+let prevCheckpoint = 0; // last checkpoint time
+let quizActive = false;
+let videoDuration = 0;
+let checkpointsHit = new Set();
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+document.getElementById('file-input').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  loadVideo(file);
+});
+
+const uploadZone = document.getElementById('upload-zone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('video/')) loadVideo(file);
+});
+
+function loadVideo(file) {
+  const url = URL.createObjectURL(file);
+  document.getElementById('upload-zone').style.display = 'none';
+  document.getElementById('player-section').style.display = 'block';
+  video = document.getElementById('video-el');
+  video.src = url;
+  video.load();
+
+  // Init question results
+  qResults = QUESTIONS.map(() => 'pending');
+
+  video.addEventListener('loadedmetadata', () => {
+    videoDuration = video.duration;
+    renderCheckpointMarkers();
+    renderProgressDots();
+    updateStatus('playing');
+  });
+
+  video.addEventListener('timeupdate', onTimeUpdate);
+  video.addEventListener('play', () => { document.getElementById('play-btn').textContent = '⏸'; updateStatus('playing'); });
+  video.addEventListener('pause', () => { if (!quizActive) { document.getElementById('play-btn').textContent = '▶'; updateStatus('paused'); } });
+  video.addEventListener('ended', () => { if (currentQ >= QUESTIONS.length - 1) showFinalScore(); });
+
+  document.getElementById('play-btn').addEventListener('click', togglePlay);
+  document.getElementById('progress-wrap').addEventListener('click', scrub);
+}
+
+function togglePlay() {
+  if (!video) return;
+  if (video.paused) video.play();
+  else video.pause();
+}
+
+function scrub(e) {
+  if (!video || !videoDuration) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const ratio = (e.clientX - rect.left) / rect.width;
+  video.currentTime = ratio * videoDuration;
+}
+
+function onTimeUpdate() {
+  if (!video) return;
+  const t = video.currentTime;
+  updateProgressBar(t);
+  updateTimeDisplay(t);
+
+  // Check if we hit a quiz checkpoint
+  for (let i = 0; i < QUESTIONS.length; i++) {
+    const cp = QUESTIONS[i].pauseAt;
+    if (!checkpointsHit.has(i) && t >= cp && (i === 0 || checkpointsHit.has(i - 1) || i <= currentQ + 1)) {
+      if (i === currentQ + 1) {
+        checkpointsHit.add(i);
+        triggerQuiz(i);
+        return;
+      }
+    }
+  }
+}
+
+function renderCheckpointMarkers() {
+  const container = document.getElementById('cp-markers');
+  container.innerHTML = '';
+  QUESTIONS.forEach(q => {
+    if (videoDuration > 0) {
+      const pct = Math.min((q.pauseAt / videoDuration) * 100, 100);
+      const mark = document.createElement('div');
+      mark.className = 'cp-mark';
+      mark.style.left = pct + '%';
+      container.appendChild(mark);
+    }
+  });
+}
+
+function updateProgressBar(t) {
+  if (!videoDuration) return;
+  const pct = (t / videoDuration) * 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function updateTimeDisplay(t) {
+  document.getElementById('time-display').textContent = `${fmt(t)} / ${fmt(videoDuration)}`;
+}
+
+function fmt(s) {
+  if (isNaN(s)) return '0:00';
+  const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  return `${m}:${sec.toString().padStart(2, '0')}`;
+}
+
+function updateStatus(state) {
+  const dot = document.getElementById('status-dot');
+  const txt = document.getElementById('status-text');
+  dot.className = 'status-dot ' + state;
+  if (state === 'playing') { txt.textContent = 'Reproduciendo…'; }
+  else if (state === 'paused') { txt.textContent = 'Pausado'; }
+  else if (state === 'quiz') { txt.textContent = '⏸ Pregunta activa'; }
+}
+
+// ─── QUIZ LOGIC ───────────────────────────────────────────────────────────────
+function triggerQuiz(idx) {
+  if (idx >= QUESTIONS.length) return;
+  currentQ = idx;
+  quizActive = true;
+  video.pause();
+  updateStatus('quiz');
+
+  const q = QUESTIONS[idx];
+  answered = false;
+
+  document.getElementById('q-timestamp').textContent = `⏸ pausa en ${fmt(q.pauseAt)}`;
+  document.getElementById('q-topic').textContent = q.topic;
+  document.getElementById('q-badge').textContent = `P ${idx + 1} / ${QUESTIONS.length}`;
+  document.getElementById('q-text').textContent = q.q;
+
+  const ol = document.getElementById('options-list');
+  ol.innerHTML = '';
+  q.opts.forEach((o, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.innerHTML = `<span class="option-letter">${String.fromCharCode(65 + i)}</span><span>${o}</span>`;
+    btn.onclick = () => selectAnswer(i);
+    ol.appendChild(btn);
+  });
+
+  document.getElementById('feedback-box').style.display = 'none';
+  document.getElementById('feedback-box').className = 'feedback-box';
+  document.getElementById('rewind-notice').style.display = 'none';
+  document.getElementById('continue-btn').style.display = 'none';
+  renderProgressDots();
+
+  document.getElementById('quiz-overlay').classList.add('active');
+}
+
+function selectAnswer(idx) {
+  if (answered) return;
+  answered = true;
+  const q = QUESTIONS[currentQ];
+  const btns = document.querySelectorAll('.option-btn');
+  const isCorrect = idx === q.correct;
+
+  btns.forEach((b, i) => {
+    b.disabled = true;
+    if (i === q.correct) b.classList.add('correct');
+    else if (i === idx) b.classList.add('wrong');
+    else b.classList.add('reveal');
+  });
+
+  const fb = document.getElementById('feedback-box');
+  fb.style.display = 'block';
+  fb.className = isCorrect ? 'feedback-box correct' : 'feedback-box wrong';
+
+  if (isCorrect) {
+    score++;
+    qResults[currentQ] = 'correct';
+    fb.innerHTML = `<div class="feedback-title">✓ Correcto</div>${q.exp}`;
+    const cb = document.getElementById('continue-btn');
+    cb.textContent = currentQ < QUESTIONS.length - 1 ? 'Continuar video →' : 'Ver resultados finales →';
+    cb.className = 'continue-btn';
+    cb.style.display = 'block';
+    document.getElementById('rewind-notice').style.display = 'none';
+  } else {
+    qResults[currentQ] = 'wrong';
+    fb.innerHTML = `<div class="feedback-title">✗ Incorrecto</div>${q.exp}`;
+    const rwTo = prevCheckpoint;
+    document.getElementById('rewind-to').textContent = fmt(rwTo);
+    document.getElementById('rewind-notice').style.display = 'flex';
+    const cb = document.getElementById('continue-btn');
+    cb.textContent = `⏪ Regresar a ${fmt(rwTo)} y repasar`;
+    cb.className = 'continue-btn rewind';
+    cb.style.display = 'block';
+  }
+  renderProgressDots();
+}
+
+function onContinue() {
+  const q = QUESTIONS[currentQ];
+  const isCorrect = qResults[currentQ] === 'correct';
+
+  document.getElementById('quiz-overlay').classList.remove('active');
+  quizActive = false;
+  updateStatus('paused');
+
+  if (isCorrect) {
+    // Advance checkpoint
+    prevCheckpoint = q.pauseAt;
+    checkpointsHit.add(currentQ);
+    if (currentQ >= QUESTIONS.length - 1) {
+      showFinalScore();
+      return;
+    }
+    video.play();
+  } else {
+    // Rewind to previous checkpoint
+    checkpointsHit.delete(currentQ);
+    video.currentTime = prevCheckpoint;
+    // Re-arm this checkpoint
+    qResults[currentQ] = 'pending';
+    currentQ--;
+    video.play();
+  }
+}
+
+function renderProgressDots() {
+  const container = document.getElementById('progress-dots');
+  if (!container) return;
+  container.innerHTML = '';
+  QUESTIONS.forEach((_, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'p-dot';
+    if (i === currentQ) dot.classList.add('current');
+    else if (qResults[i] === 'correct') dot.classList.add('correct-dot');
+    else if (qResults[i] === 'wrong') dot.classList.add('wrong-dot');
+    else if (i < currentQ) dot.classList.add('done');
+    container.appendChild(dot);
+  });
+}
+
+function showFinalScore() {
+  video.pause();
+  document.getElementById('quiz-overlay').classList.remove('active');
+  quizActive = false;
+  const total = QUESTIONS.length;
+  const pct = Math.round((score / total) * 100);
+  document.getElementById('score-big').textContent = `${score}/${total}`;
+  let msg = '';
+  if (pct >= 80) msg = '¡Excelente! Tienes un dominio sólido de la relatividad lingüística, las diferencias culturales y la importancia de las lenguas indígenas.';
+  else if (pct >= 60) msg = 'Buen trabajo. Comprendes los conceptos centrales. Repasa las secciones donde tuviste dificultades, especialmente las críticas a Sapir-Whorf y los ejemplos con culturas indígenas.';
+  else msg = 'Sigue practicando. Los conceptos de Sapir-Whorf y cosmovisión son complejos. Regresa al video con calma y vuelve a intentarlo.';
+  document.getElementById('score-msg').textContent = msg;
+  document.getElementById('final-score').style.display = 'block';
+  showToast('🎉 ¡Examen completado!');
+}
+
+function restartQuiz() {
+  score = 0; currentQ = -1; answered = false;
+  qResults = QUESTIONS.map(() => 'pending');
+  checkpointsHit.clear();
+  prevCheckpoint = 0;
+  document.getElementById('final-score').style.display = 'none';
+  if (video) { video.currentTime = 0; video.play(); }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
